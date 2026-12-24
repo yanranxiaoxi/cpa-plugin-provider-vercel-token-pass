@@ -1,20 +1,40 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>接入 Vercel Token Pass</title>
-<style>body{font:16px/1.6 system-ui;margin:8vh auto;max-width:430px;padding:24px;color:#222638;background:#f6f7fb}main{border-radius:18px;padding:25px;background:white}h1{font-size:24px;margin:4px 0}p,small{font-size:14px;color:#555a70}input,button{width:100%;box-sizing:border-box;font:inherit;border:1px solid #cdd2df;padding:10px;border-radius:9px;margin:6px 0 16px}button{background:#222638;color:white;cursor:pointer}output{color:#963d1b}</style>
-<main><small>CPA / 添加认证文件</small><h1>Vercel Token Pass</h1><p>这是 CPA 插件页面，请仅在可信环境下操作。管理密钥仅用于验证本次管理请求；平台 API Key 将保存到 CPA 认证文件。</p><p>无需 Vercel 账号授权。请使用已订阅团队创建、勾选 Restrict to Token Pass only 的专属 Key。普通 Key 可能产生额外费用。</p>
-<form autocomplete="off"><label>CPA 管理密钥<input type="password" id="admin" required autocomplete="off"></label><label>Vercel Token Pass API Key<input type="password" id="key" required maxlength="4096" autocomplete="off"></label><button>验证并接入</button></form><output aria-live="polite"></output></main>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>接入 Vercel Token Pass</title>
+<style>
+body{font:16px/1.6 system-ui;color:#252939;background:#f4f5fa;margin:6vh auto;max-width:440px;padding:16px}
+main{padding:clamp(16px,5vw,28px);background:white;border-radius:20px}
+h1{font-size:23px;margin:4px 0 12px}
+p,small{color:#555e76;font-size:14px}
+.notice{background:#f4f5fa;border-radius:9px;padding:10px 12px}
+input,button{width:100%;box-sizing:border-box;border:1px solid #d6d8e4;border-radius:9px;font:inherit;padding:9px;margin:6px 0 16px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0;accent-color:#494ac4}
+button{background:#494ac4;color:white;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button.secondary{background:#eef0ff;color:#29308f}
+output{display:block;overflow-wrap:anywhere;color:#29308f}
+</style>
+<main><small>CPA / 添加认证文件</small><h1>Vercel Token Pass</h1>
+<p>这是 CPA 插件页面，并非 Vercel 官网。请只在你控制的 CPA 服务器上操作。管理密钥仅用于本次管理请求。API Key 将保存在 CPA 认证文件中。</p>
+<p class="notice">无需登录 Vercel。请使用已订阅团队创建的专属 API Key，创建时勾选 <strong>Restrict to Token Pass only</strong>。普通 API Key 可能产生额外费用。</p>
+<form id="form" autocomplete="off">
+<label>CPA 管理密钥<input type="password" id="admin" required autocomplete="off"></label>
+<label>Vercel Token Pass API Key<input type="password" id="key" required maxlength="4096" autocomplete="off"></label>
+<button type="submit">验证并接入</button>
+</form>
+<output id="msg" aria-live="polite"></output>
+</main>
 <script>
 const id='provider-vercel-token-pass',state=location.hash.slice(1),form=document.querySelector('form'),msg=document.querySelector('output'),button=document.querySelector('button');
 history.replaceState(null,'',location.pathname);
 const base=location.pathname.split('/v0/resource/')[0]+'/v8/management/';
-if(!state.startsWith('key-')){form.hidden=true;msg.textContent='请从 CPAMC 重新发起接入。'}else if(!isSecureContext){msg.textContent='HTTP 明文传输，请仅在可信内网使用。'}
-form.onsubmit=async event=>{event.preventDefault();button.disabled=true;msg.textContent='正在检查模型目录和额度读取权限…';
+if(!state.startsWith('key-')){form.hidden=true;msg.textContent='链接已失效，请从 CPAMC 重新发起接入。'}else if(!isSecureContext){msg.textContent='当前是 HTTP 连接，认证信息会明文传输。请改用 HTTPS，或仅在可信内网中操作。'}
+form.onsubmit=async event=>{event.preventDefault();button.disabled=true;msg.textContent='正在验证，请勿重复提交…';
 try{
  const headers={'Authorization':'Bearer '+document.querySelector('#admin').value.trim(),'Content-Type':'application/json'};
  const opt={headers,redirect:'error',cache:'no-store'};
- const r=await fetch(base+'plugins',opt);if(!r.ok)throw Error('请检查 CPA 管理密钥和权限。');
+ const r=await fetch(base+'plugins',opt);if(!r.ok)throw Error('管理认证失败，请核对 CPA 管理密钥。');
  const plugin=(await r.json()).plugins.find(x=>x.id===id&&x.effective_enabled);if(!plugin)throw Error('插件未启用');
  headers['X-CPA-Plugin-Generation']=String(plugin.runtime_generation);if(plugin.artifact_sha256)headers['X-CPA-Plugin-SHA256']=plugin.artifact_sha256;
  const reply=await fetch(base+'plugin-routes/'+id+'/vercel-token-pass/connect',{...opt,method:'POST',body:JSON.stringify({state,key:document.querySelector('#key').value.trim()})});
- const data=await reply.json();if(!reply.ok)throw Error(data.message||'验证失败');form.reset();form.hidden=true;msg.textContent=data.message;
-}catch(err){msg.textContent=err.message}finally{button.disabled=false}};
+ const data=await reply.json();if(!reply.ok)throw Error(data.message||'接入失败');form.reset();form.hidden=true;msg.textContent=data.message;
+}catch(err){msg.textContent=err.message}finally{document.querySelector('#admin').value='';button.disabled=false}};
 </script></html>

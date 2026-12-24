@@ -43,7 +43,7 @@ for library in sorted(Path('dist').glob('*_*/' + plugin + '.*')):
     goos, goarch = library.parent.name.split('_')
     archive = Path(f'dist/{plugin}_{version}_{goos}_{goarch}.zip')
     with ZipFile(archive, 'w') as z:
-        for path in (library, Path('LICENSE'), Path('NOTICE')):
+        for path in (library, Path('LICENSE'), Path('NOTICE'), Path('README.md')):
             if path.is_file():
                 z.writestr(ZipInfo(path.name), path.read_bytes(), compress_type=ZIP_DEFLATED)
     archives.append(archive)

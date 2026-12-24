@@ -98,7 +98,7 @@ func (s *service) manage(c client, r api.ManagementRequest) api.ManagementRespon
 		}
 		return keyReply(422, msg+" 未保存密钥。")
 	}
-	msg := "验证成功，请返回 CPAMC 等待保存。"
+	msg := "验证成功，请返回 CPAMC 等待保存认证文件。"
 	if quotaErr != nil {
 		msg += " 额度查询失败：" + quotaErr.Error()
 	}

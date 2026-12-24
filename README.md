@@ -38,4 +38,4 @@ mkdir -p dist
 CGO_ENABLED=1 go build -mod=readonly -trimpath -buildmode=c-shared -ldflags '-s -w -X main.version=0.2.0-dev' -o dist/provider-vercel-token-pass.so .
 ```
 
-GitLab CI 使用 linux、docker 标签，main 构建 Linux amd64 Nightly，tag 构建 Linux、macOS 和 Windows × amd64/arm64；发布后触发统一注册表。预览包尚未发布远端。MIT，保留 LICENSE 和 NOTICE。
+GitLab CI 使用 linux、docker 标签，main 构建 Linux amd64 Nightly，tag 构建 Linux、macOS 和 Windows × amd64/arm64；发布后触发统一注册表。MIT，保留 LICENSE 和 NOTICE。
