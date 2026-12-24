@@ -1,93 +1,41 @@
-# cpa-plugin-provider-vercel-token-pass
+# Vercel Token Pass Provider
 
+账号类型 `vercel-token-pass`。**仅使用 AI Gateway API Key，建议使用 Token Pass 专属 Key**，创建时选择 [Restrict to Token Pass only](https://vercel.com/docs/ai-gateway/token-pass/models-and-routing)，或 `vercel ai-gateway api-keys create --token-pass`。不要粘贴普通 Key：无法仅凭字符串确认其计费范围。
 
+## API Key 接入
 
-## Getting started
+从 CPAMC 的「OAuth 登录 → Vercel Token Pass」进入。这只是 CPA 的插件凭据入口，不向 Vercel 发起 OAuth。无需 Client ID、Team ID、浏览器回调或刷新令牌；团队由 Key 决定。旧设备授权文件请重新接入。已有手动 Key 文件可继续使用。密钥失效后需手动更换。
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+接入时分别验证目录和额度。目录没有套餐模型时不保存，不将普通 Gateway 模型当作套餐模型。若已有套餐模型但两条额度接口均拒绝访问，则显示 403 提示，仍允许接入；额度管理可独立重试，不把无权限当作余额为零，不影响推理。
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## 模型与费用
 
-## Add your files
+采用 [fx](https://github.com/vercel-labs/fx) 团队目录 `/coding-agent/v1/models` 和额度 `/coding-agent/v1/credits`，404/405 时尝试对应 `/v1` 接口，额度请求遇到 403 也会尝试官方 `/v1/credits`。只接受 `token_pass` 为布尔真且非加速、非路由器的对话模型。未返回标记时不注册任何普通 Gateway 模型，手动接入会提示失败。支持原生 Chat Completions 和 Responses、SSE、函数工具；其他入口依赖 CPA 转换。锁定 `providerOptions.gateway.only` 为 `token-pass`，去除调用方路由覆盖，不支持托管工具。真实计费仍须在 Vercel Observability 核验。
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+显示套餐剩余、可用时的 5 小时窗口、月度授予与重置，以及独立普通余额；缺少 granted 不猜总量，窗口为空不猜套餐等级。明确的套餐窗口/月度耗尽按凭据级冷却，其他错误不做整团队封禁。不同凭据可能共享同一团队额度，不得相加。遵守 [套餐条款](https://vercel.com/docs/ai-gateway/token-pass)。
 
+## 安装和构建
+
+将预览包内的动态库放在 CPA 的 `plugins/linux/amd64/`（Linux glibc x86_64），合并以下配置并重启 CPA，再从 CPAMC 的 OAuth 登录页接入：
+
+```yaml
+plugins:
+  enabled: true
+  configs:
+    provider-vercel-token-pass:
+      enabled: true
 ```
-cd existing_repo
-git remote add origin https://gitlab.soraharu.com/XiaoXi/cpa-plugin-provider-vercel-token-pass.git
-git branch -M main
-git push -uf origin main
+
+非官方 CPA v8 原生插件。仅在本人或允许使用的团队内部部署，不对外转售、共享账号或规避平台限制。使用 HTTPS，限制管理端和认证目录权限，不要公开认证文件、登录链接或记录请求正文。密钥模式通过一次性接入页输入 CPA 管理密钥和平台 Key，管理密钥仅供浏览器发起本次管理请求，不注入页面、不写入认证文件。可选 `CPA_ORIGIN`（如 `https://cpa.example.org`）用于复制链接或跨地址部署。反代需转发 `/v0/resource/plugins/`、`/v8/management/`。修改环境变量后重启 CPA。
+
+没有内置模型 ID、离线候选或公共全量回退。目录由 CPA 在加载/刷新凭据时获取；短时间内同一凭据的重复查询合并（30 秒）。执行前按上游原始 ID 检查同凭据目录，最多复用 5 分钟，过期无法刷新则停止调用。这不是后台自动发布新模型的定时器。别名和排除规则由 CPA 维护。只返回模型列表不代表账号成功推理。冷却由 CPA 调度器执行，实际行为依赖宿主版本及禁用冷却等选项。
+
+Go 1.26.12、CGO 和 C 编译器：
+
+```sh
+go test -race -mod=readonly ./...
+mkdir -p dist
+CGO_ENABLED=1 go build -mod=readonly -trimpath -buildmode=c-shared -ldflags '-s -w -X main.version=0.2.0-dev' -o dist/provider-vercel-token-pass.so .
 ```
 
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.soraharu.com/XiaoXi/cpa-plugin-provider-vercel-token-pass/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+GitLab CI 使用 linux、docker 标签，main 构建 Linux amd64 Nightly，tag 构建 Linux、macOS 和 Windows × amd64/arm64；发布后触发统一注册表。预览包尚未发布远端。MIT，保留 LICENSE 和 NOTICE。

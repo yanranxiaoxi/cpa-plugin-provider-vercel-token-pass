@@ -1,0 +1,46 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+default:
+  tags: [linux, docker]
+
+variables:
+  PLUGIN: provider-vercel-token-pass
+  ENTRY: .
+  VERSION_SYMBOL: main.version
+
+build:
+  stage: build
+  image: golang:1.26.12-bookworm
+  script:
+    - go test -mod=readonly ./...
+    - bash ci/build.sh
+  artifacts:
+    paths: [dist/version, dist/*/*]
+    expire_in: 1 day
+
+publish:
+  stage: deploy
+  resource_group: package-publish
+  image: python:3.12-bookworm
+  needs: [build]
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+  script:
+    - python3 ci/publish.py
+
+# Signal the registry to rebuild from the GitLab package registry.
+refresh-registry:
+  stage: .post
+  needs: [publish]
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+  trigger:
+    project: XiaoXi/cpa-plugins-registry
+    branch: main
+    strategy: depend
