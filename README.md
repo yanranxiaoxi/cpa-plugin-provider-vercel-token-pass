@@ -1,22 +1,43 @@
+[English](#) | [简体中文](./README.zh-Hans.md)
+
 # Vercel Token Pass Provider
 
-账号类型 `vercel-token-pass`。**仅使用 AI Gateway API Key，建议使用 Token Pass 专属 Key**，创建时选择 [Restrict to Token Pass only](https://vercel.com/docs/ai-gateway/token-pass/models-and-routing)，或 `vercel ai-gateway api-keys create --token-pass`。不要粘贴普通 Key：无法仅凭字符串确认其计费范围。
+A native [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (CPA) v8 plugin that connects
+[Vercel Token Pass](https://vercel.com/docs/ai-gateway/token-pass) with an AI Gateway API key.
+Only models included in the pass are registered.
 
-## API Key 接入
+This is an unofficial plugin, not affiliated with Vercel.
 
-从 CPAMC 的「OAuth 登录 → Vercel Token Pass」进入。这只是 CPA 的插件凭据入口，不向 Vercel 发起 OAuth。无需 Client ID、Team ID、浏览器回调或刷新令牌；团队由 Key 决定。旧设备授权文件请重新接入。已有手动 Key 文件可继续使用。密钥失效后需手动更换。
+## Features
 
-接入时分别验证目录和额度。目录没有套餐模型时不保存，不将普通 Gateway 模型当作套餐模型。若已有套餐模型但两条额度接口均拒绝访问，则显示 403 提示，仍允许接入；额度管理可独立重试，不把无权限当作余额为零，不影响推理。
+| | |
+|---|---|
+| **Pass models only** | Models without the `token_pass` flag are never registered, and routing is locked to `token-pass` |
+| **Live model catalogue** | Read from Vercel for each key, with no built-in list |
+| **Quota** | Pass balance, 5-hour window, monthly grant and reset, and the separate regular balance |
+| **Protocol** | Native Chat Completions and Responses, SSE and function tools; CPA converts other protocols |
 
-## 模型与费用
+## Quick start
 
-采用 [fx](https://github.com/vercel-labs/fx) 团队目录 `/coding-agent/v1/models` 和额度 `/coding-agent/v1/credits`，404/405 时尝试对应 `/v1` 接口，额度请求遇到 403 也会尝试官方 `/v1/credits`。只接受 `token_pass` 为布尔真且非加速、非路由器的对话模型。未返回标记时不注册任何普通 Gateway 模型，手动接入会提示失败。支持原生 Chat Completions 和 Responses、SSE、函数工具；其他入口依赖 CPA 转换。锁定 `providerOptions.gateway.only` 为 `token-pass`，去除调用方路由覆盖，不支持托管工具。真实计费仍须在 Vercel Observability 核验。
+You need CPA v8 with plugin support and its management panel, CPAMC.
 
-显示套餐剩余、可用时的 5 小时窗口、月度授予与重置，以及独立普通余额；缺少 granted 不猜总量，窗口为空不猜套餐等级。明确的套餐窗口/月度耗尽按凭据级冷却，其他错误不做整团队封禁。不同凭据可能共享同一团队额度，不得相加。遵守 [套餐条款](https://vercel.com/docs/ai-gateway/token-pass)。
+### 1. Install
 
-## 安装和构建
+Add the plugin registry to your CPA config, then install and enable `provider-vercel-token-pass` from the plugin store:
 
-将预览包内的动态库放在 CPA 的 `plugins/linux/amd64/`（Linux glibc x86_64），合并以下配置并重启 CPA，再从 CPAMC 的 OAuth 登录页接入：
+```yaml
+plugins:
+  enabled: true
+  store-sources:
+    - https://cpa.registry.soraharu.com/registry.json
+```
+
+<details>
+<summary>Install manually</summary>
+
+Download the package for your platform from [Releases](https://gitlab.soraharu.com/XiaoXi/cpa-plugin-provider-vercel-token-pass/-/releases) and put the library in the
+matching plugin directory, for example `plugins/linux/amd64/provider-vercel-token-pass.so` (`.dylib` on macOS,
+`.dll` on Windows). Merge this into your config and restart CPA:
 
 ```yaml
 plugins:
@@ -26,16 +47,78 @@ plugins:
       enabled: true
 ```
 
-非官方 CPA v8 原生插件。仅在本人或允许使用的团队内部部署，不对外转售、共享账号或规避平台限制。使用 HTTPS，限制管理端和认证目录权限，不要公开认证文件、登录链接或记录请求正文。密钥模式通过一次性接入页输入 CPA 管理密钥和平台 Key，管理密钥仅供浏览器发起本次管理请求，不注入页面、不写入认证文件。可选 `CPA_ORIGIN`（如 `https://cpa.example.org`）用于复制链接或跨地址部署。反代需转发 `/v0/resource/plugins/`、`/v8/management/`。修改环境变量后重启 CPA。
+</details>
 
-没有内置模型 ID、离线候选或公共全量回退。目录由 CPA 在加载/刷新凭据时获取；短时间内同一凭据的重复查询合并（30 秒）。执行前按上游原始 ID 检查同凭据目录，最多复用 5 分钟，过期无法刷新则停止调用。这不是后台自动发布新模型的定时器。别名和排除规则由 CPA 维护。只返回模型列表不代表账号成功推理。冷却由 CPA 调度器执行，实际行为依赖宿主版本及禁用冷却等选项。
+| Channel | Platforms | Registry |
+|---|---|---|
+| Stable | Linux, macOS 12+, Windows; amd64 and arm64 | `https://cpa.registry.soraharu.com/registry.json` |
+| Nightly | Linux amd64 | `https://cpa.registry.soraharu.com/nightly/registry.json` |
 
-Go 1.26.12、CGO 和 C 编译器：
+Use one channel at a time. Linux builds need glibc 2.17 or later, so Alpine and other musl systems are not supported.
+
+### 2. Connect an account
+
+Create a key with [Restrict to Token Pass only](https://vercel.com/docs/ai-gateway/token-pass/models-and-routing),
+or run `vercel ai-gateway api-keys create --token-pass`. Avoid ordinary keys: the plugin cannot tell a key's
+billing scope from its text.
+
+In CPAMC open **OAuth Login → Vercel Token Pass** and enter the key within 5 minutes. This opens a form served
+by your own CPA; no OAuth request goes to Vercel. The key determines the team, and must be replaced by hand
+once it stops working.
+
+The form asks for the CPA management key in plain text, because the config file stores only a bcrypt hash.
+
+Copying the link, or running CPAMC and CPA at different addresses, requires the `CPA_ORIGIN` environment
+variable, for example `https://cpa.example.org`. A reverse proxy must forward `/v0/resource/plugins/` and
+`/v8/management/`. Restart CPA after changing environment variables.
+
+The account type is `vercel-token-pass`.
+
+### 3. Check the result
+
+The account appears under **Auth Files**, where you can view its models and set aliases or exclusions.
+Refresh **Quota Management** to see the balance.
+
+## Models
+
+- Router models and fast variants are excluded. If the catalogue has no pass models, the key is not saved.
+- There are no built-in model IDs and no fallback list. The same credential reuses its catalogue for up to 5 minutes; if it cannot be refreshed after that, calls stop rather than use an unchecked model.
+- Caller-supplied routing overrides are removed, and hosted tools are not supported. Confirm actual charges in Vercel Observability.
+
+## Quota
+
+- If the key may not read credits, the plugin shows a 403 notice instead of a zero balance. Sign-in and inference still work.
+- Several keys may share one team's quota, so do not add them up.
+- A used-up 5-hour window or monthly allowance cools down the credential. Other errors do not.
+
+## Security
+
+- Credential files grant access to your account. Restrict who can read them and the management panel, and never commit, share or log them.
+- Do not share sign-in links. Use HTTPS when CPA is reachable from a public network.
+- The management key is used only by your browser for this request. It is not embedded in the page or saved in the credential file.
+- For your own or your team's permitted use only. Do not resell access or share accounts.
+- Upstream APIs and terms may change. Make sure your use is permitted.
+
+## Development
+
+Requires Go 1.26.12, CGO and a C compiler. On Linux:
 
 ```sh
 go test -race -mod=readonly ./...
 mkdir -p dist
-CGO_ENABLED=1 go build -mod=readonly -trimpath -buildmode=c-shared -ldflags '-s -w -X main.version=0.2.0-dev' -o dist/provider-vercel-token-pass.so .
+CGO_ENABLED=1 go build -mod=readonly -trimpath -buildmode=c-shared \
+  -ldflags '-s -w -X main.version=0.1.0-dev' \
+  -o dist/provider-vercel-token-pass.so .
 ```
 
-GitLab CI 使用 linux、docker 标签，main 构建 Linux amd64 Nightly，tag 构建 Linux、macOS 和 Windows × amd64/arm64；发布后触发统一注册表。MIT，保留 LICENSE 和 NOTICE。
+| Trigger | Published |
+|---|---|
+| Push to `main` | Nightly for Linux amd64; only the latest is kept |
+| `vX.Y.Z` tag | Stable packages for 6 platforms and a GitLab Release |
+
+Both refresh the [plugin registry](https://gitlab.soraharu.com/XiaoXi/cpa-plugins-registry), which also documents how
+long older packages are kept.
+
+## Licence
+
+[MIT](LICENSE). Redistributions must keep [NOTICE](NOTICE). The provider's name and icon are used for identification only.
