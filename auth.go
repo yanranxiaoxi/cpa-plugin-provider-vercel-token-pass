@@ -12,6 +12,7 @@ import (
 )
 
 type credential struct {
+	Note          string `json:"note,omitempty"`
 	Type          string `json:"type"`
 	OAuthProvider string `json:"oauth_provider,omitempty"`
 	Key           string `json:"api_key,omitempty"`
@@ -32,7 +33,7 @@ func (k credential) auth(raw []byte, name string) api.AuthData {
 	// Preserve the identity of API keys already connected through CPAMC.
 	sum := sha256.Sum256([]byte("key:" + k.Key + "\x00"))
 	next := time.Now().Add(24 * time.Hour)
-	meta := object{"auth_kind": "oauth", "oauth_provider": provider}
+	meta := object{"note": k.Note, "auth_kind": "oauth", "oauth_provider": provider}
 	id := fmt.Sprintf("%s-%x", provider, sum[:10])
 	if name == "" {
 		name = id + ".json"
