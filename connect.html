@@ -11,13 +11,21 @@ button{background:#494ac4;color:white;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}
 button.secondary{background:#eef0ff;color:#29308f}
 output{display:block;overflow-wrap:anywhere;color:#29308f}
+.key-row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 12px}
+.key-row a{margin-left:auto;color:#494ac4;font-size:14px;white-space:nowrap;text-underline-offset:3px}
+.key-row a:hover{color:#29308f}
+.key-row a:focus-visible{outline:2px solid #494ac4;outline-offset:3px;border-radius:2px}
 </style>
 <main><small>CPA / 添加认证文件</small><h1>Vercel Token Pass</h1>
 <p>这是 CPA 插件页面，并非 Vercel 官网。请只在你控制的 CPA 服务器上操作。管理密钥仅用于本次管理请求。API Key 将保存在 CPA 认证文件中。</p>
 <p class="notice">无需登录 Vercel。请使用已订阅团队创建的专属 API Key，创建时勾选 <strong>Restrict to Token Pass only</strong>。普通 API Key 可能产生额外费用。</p>
 <form id="form" autocomplete="off">
 <label>CPA 管理密钥<input type="password" id="admin" required autocomplete="off"></label>
-<label>Vercel Token Pass API Key<input type="password" id="key" required maxlength="4096" autocomplete="off"></label>
+<div class="key-row">
+<label for="key">Vercel Token Pass API Key</label>
+<a href="https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&amp;title=AI+Gateway+API+Keys" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">管理 API Key <span aria-hidden="true">↗</span></a>
+</div>
+<input type="password" id="key" required maxlength="4096" autocomplete="off">
 <button type="submit">验证并接入</button>
 </form>
 <output id="msg" aria-live="polite"></output>
