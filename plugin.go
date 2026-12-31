@@ -88,7 +88,7 @@ func (s *service) dispatch(method string, raw []byte) (any, error) {
 				Name:             display + " Provider",
 				Version:          version,
 				Author:           "XiaoXi",
-				GitHubRepository: "https://gitlab.soraharu.com/XiaoXi/cpa-plugin-provider-vercel-token-pass",
+				GitHubRepository: "https://github.com/yanranxiaoxi/cpa-plugin-provider-vercel-token-pass",
 				Logo:             logoURL,
 			},
 			"capabilities": object{
