@@ -24,7 +24,13 @@
 
 ### 1. 安装
 
-安装前备份配置和认证目录。将下方示例合并到已有的 `plugins` 配置中，重启 CPA，再从 CPAMC 插件商店安装并启用 `provider-vercel-token-pass`。
+**推荐：从官方插件商店安装**
+
+在 CPAMC 的[官方插件商店](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store)中搜索 **Vercel Token Pass Provider**，确认作者为 **XiaoXi**、插件 ID 为 `provider-vercel-token-pass`，然后安装并启用。使用默认官方源时，无需添加下方地址。
+
+**可选：使用自建插件源**
+
+如需从 GitLab 下载正式版或使用 Nightly，请先备份配置和认证目录。将以下示例合并到现有配置，重启 CPA 后在商店中安装。示例使用 Stable，其他通道地址见下表。
 
 ```yaml
 plugins:

@@ -25,7 +25,13 @@ You need CPA v8 with plugin support and its management panel, CPAMC.
 
 ### 1. Install
 
-Back up the configuration and credentials. Merge the example into your existing `plugins` section, restart CPA, then install and enable `provider-vercel-token-pass` in the CPAMC plugin store.
+**Recommended: install from the official plugin store**
+
+In CPAMC, search the [official plugin store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) for **Vercel Token Pass Provider**. Check that the author is **XiaoXi** and the plugin ID is `provider-vercel-token-pass`, then install and enable it. If you use the default store, skip the registry configuration below.
+
+**Alternative: use a custom registry**
+
+For GitLab downloads or Nightly builds, back up your configuration and credentials, merge the example below into your existing configuration, then restart CPA and install from the store. The example uses Stable. See the table below for other channels.
 
 ```yaml
 plugins:
